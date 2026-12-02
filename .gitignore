@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.DS_Store
+*.img
+*.img.zip
+rootfs.part*
+low128MiB.bin
+mmcblk*.bin
+*.log
+*.raw
