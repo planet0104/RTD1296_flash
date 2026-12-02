@@ -19,6 +19,7 @@ Realtek RTD1296 小盒子（家家云1、BPI-W2 等）通过串口刷 U-Boot、�
 | [docs/06-hdmi-fix.md](docs/06-hdmi-fix.md) | HDMI 黑屏的根因与修复 |
 | [docs/07-pitfalls.md](docs/07-pitfalls.md) | 踩坑清单 |
 | [docs/08-wifi-rtl8822be-dead-end.md](docs/08-wifi-rtl8822be-dead-end.md) | 板载 WiFi 走不通的记录（已排除的方向，避免重复） |
+| [docs/09-rootfs-power-loss-repair.md](docs/09-rootfs-power-loss-repair.md) | **掉电导致根分区只读的诊断与修复 + log2ram 优化**（已实机验证） |
 | [docs/downloads.md](docs/downloads.md) | 镜像与源码下载地址 |
 
 ## 仓库结构
@@ -124,6 +125,8 @@ python3 scripts/reset_root_password.py --password 新密码
 | Ubuntu 各方案 | 见 [docs/05-ubuntu.md](docs/05-ubuntu.md)，只有部分是实测结论 |
 | 板载 WiFi（RTL8822BE）| 不可用，端点 `COMMAND` 寄存器写不进去，原因未定位。详见 [docs/08-wifi-rtl8822be-dead-end.md](docs/08-wifi-rtl8822be-dead-end.md) |
 | Android 7 | 整盘镜像刷入后引导损坏，已放弃 |
+| **掉电导致根分区只读的修复**（2026-12-02） | 实机成功：在线 `e2fsck -fy` 修好位图错位 → `tune2fs -j` 在线加回 journal（原文件系统**无 `has_journal`**，等同 ext2 抗掉电能力）→ 修 fstab（`mmcblk0p2`→`mmcblk1p1`）→ 关闭 swap → `FSCKFIX=yes` + 定期检查。三轮启动（`reboot -f` / `systemctl reboot` / 冷上电）全部正常，`lightdm` 恢复 Started。详见 [docs/09-rootfs-power-loss-repair.md](docs/09-rootfs-power-loss-repair.md) |
+| **log2ram 优化**（2026-12-02） | 实机成功：`/var/log` tmpfs 从 50M（已用 73%）扩到 128M；`logrotate` 自 2017-08-10 起从未运行（`syslog` 涨到 14M），改用 systemd `logrotate.timer` 每日轮转；`log2ram` 同步从 cron 每小时改为 timer 每 15 分钟；journald 限制 32M。详见 [docs/09-rootfs-power-loss-repair.md](docs/09-rootfs-power-loss-repair.md) |
 
 ## 版权说明
 

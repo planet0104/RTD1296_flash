@@ -48,3 +48,24 @@
 - U-Boot 看门狗是关闭的，内核 panic 后只会死等或无限重启，刷机时串口要全程在线。
 - 出现 `lircd ... Cannot glob` 等红外服务刷屏只是噪音，不是故障原因。
 - Debian 9 已 EOL，`apt` 源需要换成 `archive.debian.org`。
+
+## 文件系统 / 掉电
+
+完整案例见 [09-rootfs-power-loss-repair.md](09-rootfs-power-loss-repair.md)。
+
+| 坑 | 现象 | 做法 |
+|---|---|---|
+| **根文件系统没有 journal** | `EXT4-fs: mounted filesystem without journal`；掉电后必现 `ext4_mb_generate_buddy: block bitmap and bg descriptor inconsistent` → `Remounting filesystem read-only` | `tune2fs -l <dev> \| grep has_journal` 确认；缺则 `tune2fs -j <dev>`（e2fsprogs 1.43+ **可在线执行**）。没有 journal 的 ext4 抗掉电能力等同 ext2 |
+| **fstab 设备名写错** | 写的是 `/dev/mmcblk0p2`，实际根设备是 `/dev/mmcblk1p1`（公版 BPI-W2 是 mmcblk0） | 开机 fsck 找不到设备直接跳过，8 年没查过。必须改对，或改用 UUID |
+| **fsck 三重失效** | `Maximum mount count: -1` + `Last checked: 2018` + `FSCKFIX=no` | `tune2fs -c 20 -i 30d`；`/etc/default/rcS` 设 `FSCKFIX=yes` |
+| **内核 cmdline 带 `rw`** | `systemd-fsck-root.service` 报 `ConditionPathIsReadWrite=!/ was not met`，开机 fsck 被跳过 | 需改 U-Boot `emmcroot_args` 去掉 `rw`（有风险）；只靠 journal + 定期检查也能兜底 |
+| 根分区只读时 `mkdir` 失败 | `mkdir: cannot create directory: Read-only file system` | 用 `/tmp`（tmpfs，始终可写）当挂载点 |
+| 根分区只读时挂 U 盘备份 | `/mnt/usb` 建不了 | `mkdir -p /tmp/usb && mount /dev/sda1 /tmp/usb` |
+| 在挂载中的根分区上跑 `e2fsck` | 一般会被拒绝 | 根分区是 **`ro` 挂载**时可以安全跑 `e2fsck -fy`（本例实测通过） |
+| `e2fsck -fn` 只看 Pass 5 报错 | 大量 `Deleted inode has zero dtime` / `Block bitmap differences` | Pass 2/3/4（目录结构/连接/引用计数）无错 → 属最轻损坏，修复不丢数据 |
+| **swap 文件放在 eMMC 根分区** | `/var/swap` 128MB，掉电丢失无意义还增加磨损 | `swapoff -a` + `rm /var/swap` + fstab 注释掉 |
+| **logrotate 从不运行** | `/var/lib/logrotate/status` 停在 2017 年，`syslog` 涨到 14M | 改用 systemd `logrotate.timer`（`OnCalendar=daily`），并 `chmod -x /etc/cron.daily/logrotate` |
+| **log2ram tmpfs 满** | `/var/log` 50M 用到 73%，强制轮转时 `gzip: stdout: No space left on device` | 调大 `SIZE=128M`，清理 `*.gz *.1 *.2 *.3` 后重启 log2ram |
+| log2ram 同步间隔太长 | cron.hourly 每小时才落盘，掉电丢 1 小时日志 | 改 systemd timer `OnUnitActiveSec=15min` |
+| 关机时 `rtk_iso_suspend` panic | `Kernel panic - not syncing: Attempted to kill init!`，发生在 `poweroff` 最后一步 | vendor 内核 bug，不影响正常使用与下次启动，可忽略 |
+| 「开机黑屏」误判为系统没启动 | 实际已进系统，只是 `/` 只读导致 `lightdm` 起不来 | 先接串口看 `login:`；`mount \| grep ' / '` 看是 `rw` 还是 `ro` |
