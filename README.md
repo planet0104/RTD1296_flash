@@ -63,14 +63,14 @@ python3 scripts/uboot_boot_emmc.py                                          # ru
 
 详细步骤与注意点见 [docs/04-debian9.md](docs/04-debian9.md)。
 
-## 交接信息（二手转让）
+## 默认账号信息
 
 本机当前系统：Debian 9（stretch）MATE，内核 `4.9.119-BPI-W2-Kernel`，主机名 `bpi-iot-ros-ai`，eMMC 上运行，HDMI 出 lightdm 登录界面。
 
 | 项目 | 内容 |
 |---|---|
 | 系统登录账号 | `root` |
-| root 密码 | `bananapi`（2026-12-02 串口实测可登录） |
+| root 密码 | `bananapi`（串口实测可登录） |
 | 其他账号 | `pi`（UID 1000，在 `sudo` 组），密码未验证，可用 `root` 执行 `passwd pi` 设置 |
 | 串口参数 | 115200 8N1，无流控，接线见 [docs/01-hardware.md](docs/01-hardware.md#串口接线) |
 
